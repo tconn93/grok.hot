@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info:
+  title: FitCoach Pro API
+  version: 1.0.0
+  description: Multi-tenant Fitness Coach SaaS
+servers:
+  - url: https://api.fitcoachpro.com/v1
+security:
+  - BearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      summary: Initiate OIDC login (redirect)
+      # Redirect flow details...
+
+  /clients:
+    get:
+      summary: List coach&#39;s clients
+      security: [{BearerAuth: [read:clients]}]
+      responses:
+        &#39;200&#39;:
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: &#39;#/components/schemas/ClientSummary&#39;
+    post:
+      summary: Create client
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: &#39;#/components/schemas/CreateClientDto&#39;
+      responses:
+        &#39;201&#39;:
+          content:
+            application/json:
+              schema:
+                $ref: &#39;#/components/schemas/Client&#39;
+
+  /clients/{clientId}:
+    get:
+      summary: Get client details/progress
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        &#39;200&#39;:
+          content:
+            application/json:
+              schema:
+                $ref: &#39;#/components/schemas/Client&#39;
+
+  /workouts:
+    get:
+      summary: List coach&#39;s workouts
+      responses:
+        &#39;200&#39;:
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: &#39;#/components/schemas/Workout&#39;}
+    post:
+      summary: Create workout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: &#39;#/components/schemas/CreateWorkoutDto&#39;
+      responses:
+        &#39;201&#39;:
+          $ref: &#39;#/components/responses/Workout&#39;
+
+  /workouts/{workoutId}/assign:
+    post:
+      summary: Assign workout to client
+      parameters:
+        - name: workoutId
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                clientId: {type: string}
+                schedule: {type: object}
+      responses:
+        &#39;201&#39;:
+          $ref: &#39;#/components/responses/WorkoutAssignment&#39;
+
+  /logs/workouts:
+    post:
+      summary: Log workout (client)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: &#39;#/components/schemas/CreateWorkoutLogDto&#39;
+      responses:
+        &#39;201&#39;:
+          description: Logged
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ClientSummary:
+      type: object
+      properties:
+        id: {type: string}
+        name: {type: string}
+        completionRate: {type: number}
+    # Expand with full DTOs from Prisma
+  responses:
+    Workout:
+      description: Created workout
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              id: {type: string}
+              # ...
+
+# Generate client: npx @openapitools/openapi-generator-cli generate -i openapi.yaml -g typescript-fetch -o clients/ts

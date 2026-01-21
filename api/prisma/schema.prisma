@@ -1,0 +1,144 @@
+// This is a preview schema. Expand iteratively.
+// npx prisma generate && migrate dev
+
+generator client {
+  provider = &quot;prisma-client-js&quot;
+}
+
+datasource db {
+  provider = &quot;postgresql&quot;
+  url      = env(&quot;DATABASE_URL&quot;)
+}
+
+enum Role {
+  COACH
+  CLIENT
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  emailVerified  DateTime?
+  passwordHash   String?   // For email/pw fallback
+  role           Role
+  coachId        String?   // References coach for CLIENT
+  coach          User?     @relation(&quot;ClientToCoach&quot;, fields: [coachId], references: [id], onDelete: Cascade)
+  clients        User[]    @relation(&quot;ClientToCoach&quot;)
+  profile        Profile?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([coachId])
+  @@map(&quot;users&quot;)
+}
+
+model Profile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  age         Int?
+  gender      Gender?
+  goals       String[]
+  bio         String?
+  photoUrl    String?
+  measurements Json?    // {&quot;chest&quot;: 100, ...}
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map(&quot;profiles&quot;)
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model Exercise {
+  id          String   @id @default(cuid())
+  coachId     String   // Per-coach library or global?
+  name        String
+  category    String[] // [&quot;strength&quot;, &quot;chest&quot;]
+  description String?
+  videoUrl    String?
+  muscleGroups String[]
+  equipment   String?
+  createdAt   DateTime @default(now())
+
+  @@index([coachId, name])
+  @@map(&quot;exercises&quot;)
+}
+
+model Workout {
+  id           String              @id @default(cuid())
+  coachId      String
+  name         String
+  description  String?
+  workoutExercises WorkoutExercise[]
+  assignments  WorkoutAssignment[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([coachId])
+  @@map(&quot;workouts&quot;)
+}
+
+model WorkoutExercise {
+  id          String @id @default(cuid())
+  workoutId   String
+  exerciseId  String
+  sets        Int
+  reps        String? // &quot;8-12&quot;
+  tempo       String?
+  rest        String?
+  loadType    String? // &quot;weight&quot;, &quot; RPE&quot;
+  notes       String?
+  order       Int
+  workout     Workout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+
+  @@unique([workoutId, order])
+  @@map(&quot;workout_exercises&quot;)
+}
+
+model WorkoutAssignment {
+  id         String        @id @default(cuid())
+  clientId   String
+  workoutId  String
+  assignedAt DateTime      @default(now())
+  schedule   Json          // {recurring: {freq: &#39;week&#39;, until: date}}
+  workout    Workout       @relation(fields: [workoutId], references: [id])
+  logs       WorkoutLog[]
+
+  @@index([clientId, assignedAt])
+  @@map(&quot;workout_assignments&quot;)
+}
+
+model WorkoutLog {
+  id            String   @id @default(cuid())
+  clientId      String
+  assignmentId? String?
+  loggedAt      DateTime @default(now())
+  completed     Boolean  @default(false)
+  notes         String?
+  actuals       Json[]   // [{exerciseOrder:1, sets: [{reps:10, weight:100}]}]
+  assignment    WorkoutAssignment? @relation(fields: [assignmentId], references: [id])
+
+  @@index([clientId, loggedAt])
+  @@map(&quot;workout_logs&quot;)
+}
+
+// Phase 2 stubs
+model BodyMetric {
+  id        String   @id @default(cuid())
+  clientId  String
+  date      DateTime
+  weight    Float?
+  bodyFat   Float?
+  photos    String[] // R2 URLs
+  // ...
+
+  @@map(&quot;body_metrics&quot;)
+}
+
+// Run: npx prisma db push (dev) or migrate
